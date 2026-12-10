@@ -8,10 +8,6 @@ description: "Prediction of final grades using student demographics"
 
 **Narrative word count:** Replace with a number from 750 to 1,000.
 
-::: {.callout-tip}
-This template suggests one way to tell the story. You may rename, combine, or reorder headings and add, remove, or move code chunks. Use plots, tables, selected model output, and prose in whatever combination best communicates your evidence. Keep every required part easy to find, use no more than four primary figures or tables, and delete this note and all bold prompts before submitting.
-:::
-
 ## The question
 
 **In one or two short paragraphs, introduce the setting, audience, focused research question, data source, observational unit, response, important predictors, and one important data limitation. Lead with what makes the question worth answering.**
@@ -50,32 +46,33 @@ library(broom)
 library(lmtest)
 
 student <- read.csv("C:/Users/Emma/Downloads/student+performance/student/student-mat.csv", sep = ";")
-c(number_of_observations = nrow(student), number_of_predictors = ncol(student) - 1)
+dim <- c(number_of_observations = nrow(student), number_of_predictors = ncol(student) - 1)
 
 student <- student %>%
   mutate(across(
     c(Medu, Fedu, traveltime, studytime, famrel, freetime, goout, Dalc, Walc, health),
     as.factor
   ))
-
+data_look <- glimpse(student)
 #fitting the baseline, getting a summary, and making a confidence interval for the most significant result. 
 student_mod <- lm(G3 ~ sex + age + address + guardian + failures + Walc + paid + Medu + Fjob + studytime + higher, data = student)
 
-summary(student_mod)
+summary_of_baseline <- summary(student_mod)
 
-confint(student_mod)["failures",]
+confint_for_failures <- confint(student_mod)["failures",]
 ```
 
 ```{r}
 # Show a primary figure or table only if it helps answer the question.
 # showing the one-at-a-time scatter plots and box plots for the most significant results.
-ggplot(student,
+plot_for_gender <- ggplot(student,
                 aes(sex, G3, fill = sex)) +
   geom_boxplot(show.legend = FALSE) +
   labs(title = "Sex compared with final grade")
 
 ggplot(student, aes(x = failures, y = G3)) +
-    geom_point(alpha = .7)
+    geom_point(alpha = .7) +
+    labs(title = "Past class failures compared to final grade")
 ```
 
 ## Going beyond the baseline
@@ -86,16 +83,311 @@ ggplot(student, aes(x = failures, y = G3)) +
 
 **Present one method and its most useful evidence.**
 
+```{r} 
+# doing step wise regression with the full data
+
+student_full_mod <- lm(G3 ~ ., data = student)
+base_mod <- lm(G3 ~ 1, data = student)
+
+#all the BIC models (can't do best subsets)
+
+forw_BIC <- step(base_mod, direction = "forward",
+                 k = log(nrow(student)),
+                 scope = list(lower = base_mod, upper = student_full_mod), trace = 0)
+
+back_BIC <- step(student_full_mod, direction = "backward",
+                 k = log(nrow(student)), trace = 0)
+
+step_BIC <- step(base_mod, direction = "both",
+                 k = log(nrow(student)),
+                 scope = list(lower = base_mod, upper = student_full_mod), trace = 0)
+
+# all the aic models for the full data
+
+forw_AIC <- step(base_mod, direction = "forward",
+                 scope = list(lower = base_mod, upper = student_full_mod), trace = 0)
+
+back_AIC <- step(student_full_mod, direction = "backward",
+                 k = 2, trace = 0)
+
+step_AIC <- step(base_mod, direction = "both",
+                 scope = list(lower = base_mod, upper = student_full_mod), trace = 0)
+
+list_of_models <- list(forward_BIC = formula(forw_BIC),
+     backward_BIC = formula(back_BIC),
+     stepwise_BIC = formula(step_BIC),
+     forward_AIC = formula(forw_AIC),
+     backward_AIC = formula(back_AIC),
+     stepwise_AIC = formula(step_AIC))
+```
+
 ```{r}
-# Analysis code for this part.
+# doing stepwise regression but excluding G1 and G2 from the data
+reduced_student <- student |>
+  select(-G1, -G2)
+
+red_base_mod <- lm(G3 ~ 1, data = reduced_student)
+red_full_mod <- lm(G3 ~ ., data = reduced_student)
+
+#all the aic models for the reduced data
+red_forw_AIC <- step(red_base_mod, direction = "forward",
+                 scope = list(lower = red_base_mod, upper = red_full_mod), trace = 0)
+
+red_back_AIC <- step(red_full_mod, direction = "backward",
+                 k = 2, trace = 0)
+
+red_step_AIC <- step(red_base_mod, direction = "both",
+                 scope = list(lower = red_base_mod, upper = red_full_mod), trace = 0)
+
+#all the bic models for the reduced data
+red_forw_BIC <- step(red_base_mod, direction = "forward",
+                 k = log(nrow(reduced_student)),
+                 scope = list(lower = red_base_mod, upper = red_full_mod), trace = 0)
+
+red_back_BIC <- step(red_full_mod, direction = "backward",
+                 k = log(nrow(reduced_student)), trace = 0)
+
+red_step_BIC <- step(red_base_mod, direction = "both",
+                 k = log(nrow(reduced_student)),
+                 scope = list(lower = red_base_mod, upper = red_full_mod), trace = 0)
+
+
+models_without_g1_or_g2 <- list(reduced_forward_BIC = formula(red_forw_BIC),
+     reduced_backward_BIC = formula(red_back_BIC),
+     reduced_stepwise_BIC = formula(red_step_BIC),
+     reduced_forward_AIC = formula(red_forw_AIC),
+     reduced_backward_AIC = formula(red_back_AIC),
+     reduced_stepwise_AIC = formula(red_step_AIC))
+```
+
+```{r}
+# code written by ai
+Models <- bind_rows(
+  full_model_full_data = glance(student_full_mod),
+  stepwise_bic_full_data = glance(step_BIC),
+  stepwise_aic_full_data = glance(step_AIC),
+  full_model_reduced_data = glance(red_full_mod),
+  stepwise_bic_reduced_data = glance(red_step_BIC),
+  backward_aic_reduced_data = glance(red_back_AIC),
+  stepwise_aic_reduced_data = glance(red_step_AIC),
+  .id = "Model"
+) %>%
+  select(Model, r.squared, adj.r.squared, AIC, BIC, p.value, sigma, deviance, df)
+
+Models
+```
+
+```{r}
+vifs <- vif(student_full_mod)
+max_and_min_vif <- c(max_vif = max(vifs), mean_vif = mean(vifs))
+
+# doing lasso regression
+student_x <- model.matrix(G3 ~ ., data = student)[,-1]
+student_y <- student$G3
+set.seed(82)
+lasso_cv_student <- cv.glmnet(
+  x = student_x, y = student_y,
+  alpha = 1, standardize = TRUE,
+  type.measure = "mse",
+)
+
+
+lasso_on_full_data <- coef(lasso_cv_student, s = "lambda.1se")
+
+# doing lasso regression but with the reduced data
+reduced_student_x <- model.matrix(G3 ~ ., data = reduced_student)[,-1]
+reduced_student_y <- reduced_student$G3
+set.seed(82)
+lasso_cv_reduced_student <- cv.glmnet(
+  x = reduced_student_x, y = reduced_student_y,
+  alpha = 1, standardize = TRUE,
+  type.measure = "mse",
+)
+
+lasso_on_reduced_data <- coef(lasso_cv_reduced_student, s = "lambda.1se")
 ```
 
 ### Replace with another question or finding
 
 **Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
 
+```{r, include=FALSE}
+# cross validation work:
+
+
+student_full_mod #full model
+step_BIC #stepwise BIC model with full data
+step_AIC #stepwise AIC model with full data
+red_full_mod #full model without G1 and G2
+red_step_BIC #stepwise BIC model without G1 and G2
+red_back_AIC #backward selection AIC model without G1 and G2
+red_step_AIC #stepwise AIC model without G1 and G2
+```
+
+
 ```{r}
-# Analysis code for this part.
+# start cross validation
+n <- nrow(student)
+rmse_mat <- matrix(NA, nrow = n, ncol = 7)
+colnames(rmse_mat) <- c("full", "step_BIC", "step_AIC", "reduced_full", "reduced_step_BIC",
+                        "reduced_back_AIC", "reduced_step_AIC")
+
+
+
+
+set.seed(11282025)
+for (k in 1:n){
+  train_data <- student[-k, ]
+  test_data <- student[k, , drop = FALSE]
+
+
+  fit_full <- lm(formula(student_full_mod), data = train_data)
+  fit_step_BIC <- lm(formula(step_BIC), data = train_data)
+  fit_step_AIC <- lm(formula(step_AIC), data = train_data)
+  fit_red_full <- lm(formula(red_full_mod), data = train_data)
+  fit_red_step_BIC <- lm(formula(red_step_BIC), data = train_data)
+  fit_red_back_AIC <- lm(formula(red_back_AIC), data = train_data)
+  fit_red_step_AIC <- lm(formula(red_step_AIC), data = train_data)
+
+
+  rmse_mat[k, "full"] <- sqrt(mean(
+    (predict(fit_full, test_data) - test_data$G3)^2))
+  rmse_mat[k, "step_BIC"] <- sqrt(mean(
+    (predict(fit_step_BIC, test_data) - test_data$G3)^2))
+  rmse_mat[k, "step_AIC"] <- sqrt(mean(
+    (predict(fit_step_AIC, test_data) - test_data$G3)^2))
+  rmse_mat[k, "reduced_full"] <- sqrt(mean(
+    (predict(fit_red_full, test_data) - test_data$G3)^2))
+  rmse_mat[k, "reduced_step_BIC"] <- sqrt(mean(
+    (predict(fit_red_step_BIC, test_data) - test_data$G3)^2))
+  rmse_mat[k, "reduced_back_AIC"] <- sqrt(mean(
+    (predict(fit_red_back_AIC, test_data) - test_data$G3)^2))
+  rmse_mat[k, "reduced_step_AIC"] <- sqrt(mean(
+    (predict(fit_red_step_AIC, test_data) - test_data$G3)^2))
+}
+
+
+colMeans(rmse_mat)
+apply(rmse_mat, 2, sd)
+
+
+boxplot(
+  rmse_mat,
+  main = "Leave One Out Cross Validation",
+  xlab = "Model",
+  ylab = "Test-set RMSE"
+)
+
+
+final_model_full_data <- step_BIC
+summary(final_model_full_data)
+
+final_model_reduced_data <- red_step_AIC
+summary(final_model_reduced_data)
+```
+
+```{r}
+# checking the assumptions for the model from the whole data that we picked
+
+# linearity--residuals vs fitted plot
+student |>
+  mutate(fitted = fitted(final_model_full_data), residuals = resid(final_model_full_data)) |>
+  ggplot(aes(x = fitted, y = residuals)) +
+  geom_point(alpha = 0.7) +
+  geom_hline(yintercept = 0, color = "#5d2f8f")+
+  geom_smooth(se = FALSE, color = "#ff2323f4")
+
+# linearity--av plots
+avPlots(final_model_full_data)
+
+# DON'T FORGET TO TALK ABOUT INDEPENDENCE
+
+# Normality--histogram and qq plot of the residuals and shapiro wilk test
+
+par(mfrow = c(1,2))
+hist(resid(final_model_full_data), main = "Histogram of the Residuals", xlab = "Residual")
+qqnorm(resid(final_model_full_data)); qqline(resid(final_model_full_data), col = "#3f92c2")
+
+shapiro.test(resid(final_model_full_data))
+
+# Equal variance--scale location plot and bruesch-pagan test
+
+student |>
+  mutate(fitted = fitted(final_model_full_data), std_resid = rstandard(final_model_full_data)) |>
+  ggplot(aes(x = fitted, y = sqrt(abs(std_resid)))) +
+  geom_point(alpha = 0.7) +
+  geom_smooth(se = FALSE, color = "#c44f82")
+
+bptest(final_model_full_data)
+
+
+# cook's distance
+influential_dat <- student |>
+  mutate(
+    row = row_number(),
+    cooks_d = cooks.distance(final_model_full_data)
+  )
+
+influential_dat |> slice_max(cooks_d, n = 5) |> select(row, cooks_d)
+
+plot(final_model_full_data, which = 5)
+
+# rechecking multicollinearity using variance inflation factors
+
+vifs_final <- vif(final_model_full_data)
+vifs_final
+c(max_vif = max(vifs_final), mean_vif = mean(vifs_final))
+```
+
+```{r}
+# checking the assumptions for the model from the whole data that we picked
+
+# linearity--residuals vs fitted plot
+reduced_student |>
+  mutate(fitted = fitted(final_model_reduced_data), residuals = resid(final_model_reduced_data)) |>
+  ggplot(aes(x = fitted, y = residuals)) +
+  geom_point(alpha = 0.7) +
+  geom_hline(yintercept = 0, color = "#5d2f8f")+
+  geom_smooth(se = FALSE, color = "#ff2323f4")
+
+
+# DON'T FORGET TO TALK ABOUT INDEPENDENCE
+
+# Normality--histogram and qq plot of the residuals and shapiro wilk test
+
+par(mfrow = c(1,2))
+hist(resid(final_model_reduced_data), main = "Histogram of the Residuals", xlab = "Residual")
+qqnorm(resid(final_model_reduced_data)); qqline(resid(final_model_reduced_data), col = "#3f92c2")
+
+shapiro.test(resid(final_model_reduced_data))
+
+# Equal variance--scale location plot and bruesch-pagan test
+
+reduced_student |>
+  mutate(fitted = fitted(final_model_reduced_data), std_resid = rstandard(final_model_reduced_data)) |>
+  ggplot(aes(x = fitted, y = sqrt(abs(std_resid)))) +
+  geom_point(alpha = 0.7) +
+  geom_smooth(se = FALSE, color = "#c44f82")
+
+bptest(final_model_reduced_data)
+
+
+# cook's distance
+influential_dat_reduced <- reduced_student |>
+  mutate(
+    row = row_number(),
+    cooks_dis = cooks.distance(final_model_reduced_data)
+  )
+
+influential_dat_reduced |> slice_max(cooks_dis, n = 5) |> select(row, cooks_dis)
+
+plot(final_model_reduced_data, which = 5)
+
+# rechecking multicollinearity using variance inflation factors
+
+vifs_final_reduced <- vif(final_model_reduced_data)
+vifs_final_reduced
+c(max_vif = max(vifs_final_reduced), mean_vif = mean(vifs_final_reduced))
 ```
 
 ## A new direction with AI
@@ -104,6 +396,55 @@ ggplot(student, aes(x = failures, y = G3)) +
 
 ```{r}
 # Implement the verified extension or show its most useful result.
+
+library(rpart)
+library(rpart.plot)
+
+student_tree <- rpart(
+  G3 ~ sex + age + Mjob + freetime +
+    failures + goout + romantic + Medu +
+    absences + famsup + famsize + studytime + schoolsup,
+  data = reduced_student,
+  method = "anova",
+  control = rpart.control(cp = 0.001)
+)
+
+plot_of_tree <- rpart.plot(student_tree)
+
+# using cross validation to check its predictive peeformance against the other models
+
+rmse_mat_tree <- matrix(NA, nrow = n, ncol = 3)
+colnames(rmse_mat_tree) <- c("full_data", "reduced_data", "decision_tree")
+
+set.seed(11282025)
+for (k in 1:n){
+  train_data <- student[-k, ]
+  test_data <- student[k, , drop = FALSE]
+
+  fit_step_BIC <- lm(formula(step_BIC), data = train_data)
+  fit_red_step_AIC <- lm(formula(red_step_AIC), data = train_data)
+  fit_decision_tree <- rpart(formula(student_tree), data = train_data, method = "anova",
+  control = rpart.control(cp = 0.001))
+
+  rmse_mat_tree[k, "full_data"] <- sqrt(mean(
+    (predict(fit_step_BIC, test_data) - test_data$G3)^2))
+  rmse_mat_tree[k, "reduced_data"] <- sqrt(mean(
+    (predict(fit_red_back_AIC, test_data) - test_data$G3)^2))
+  rmse_mat_tree[k, "decision_tree"] <- sqrt(mean(
+    (predict(fit_decision_tree, test_data) - test_data$G3)^2))
+}
+
+
+colMeans(rmse_mat_tree)
+apply(rmse_mat_tree, 2, sd)
+
+
+boxplot(
+  rmse_mat_tree,
+  main = "Leave One Out Cross Validation",
+  xlab = "Model",
+  ylab = "Test-set RMSE"
+)
 ```
 
 Details are in the [AI-use record](ai-use.qmd).

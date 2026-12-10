@@ -18,8 +18,6 @@ Paste the exact prompts that shaped the extension. Include the customized extens
 
 > I am creating a regression case study in R and Quarto. My question is How well can we predict a student’s final grade in mathematics based on their demographics and characteristics? . The response is the final grade, an integer from 0 to 20, the main predictors are sex, age, address (rural or urban), guardian (mother, father, other), failures (how many classes they have failed), weekend alcohol consumption, whether they take extra paid classes for the course, mother education, father job, weekly study time, and whether they want to take higher education, and my course-based core model is student_mod <- lm(G3 ~ sex + age + address + guardian + failures + Walc + paid + Medu + Fjob + studytime + higher, data = student). My main result so far is that the model has a statistically significant p-value, but we have not done much testing other than that. We also noticed that failures was a statistically significant element of the model. I found this limitation or opportunity: not knowing what the best model may be for this many categorical and binary predictors. Suggest three feasible extensions that keep the core analysis connected to regression methods taught in my class. One option may be a model not taught in class used as a comparator. For each, explain how it strengthens the same research question, how its result would enter the final case study, the implementation steps, and two ways I could verify it. Do not choose for me.
 
-> Replace with another exact prompt, if needed.
-
 ## My decisions
 
 - **Accepted:** The helpful suggestion that it gave us was comparing the model that we have to a decision tree, because it helps to identify some more complicated patterns and relationships, without it needing to be linear. 
@@ -50,4 +48,10 @@ Link or cite verification sources where appropriate. A second AI response does n
 
 **Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.**
 
-So far, we have used AI to get an idea of what we might need to test on our data and model to find specific limitations that need to be improved upon. We also asked it what a decision tree is helpful for and what specific limitaions might lead to implementing that extension.
+--Used AI to get an idea of what we might need to test on our data and model to find specific limitations that need to be improved upon. We also asked it what a decision tree is helpful for and what specific limitaions might lead to implementing that extension.
+--Used AI to learn code to use the glance function to compare the different models we created. 
+--Used AI to learn how to adapt k fold cross validation to leave one out cross validation. 
+--Asked about what types of cross validations there are and which cross validation method would be good for data with 32 predictors
+--Asked about how to make a plot of the LASSO regression
+--Asked several questions about the errors the cross validation produced, then asked about how to solve problems with the categorical predictor values not being in every fold; did not implement code from AI because was confused
+--had clarify somethings about the decision tree cross validation code when it wasn't working. 
