@@ -6,32 +6,24 @@ date: last-modified
 description: "Prediction of final grades using student demographics"
 ---
 
-**Narrative word count:** Replace with a number from 750 to 1,000.
+**Narrative word count:** 981
 
 ## The question
 
-**In one or two short paragraphs, introduce the setting, audience, focused research question, data source, observational unit, response, important predictors, and one important data limitation. Lead with what makes the question worth answering.**
+Our question is: how well can we predict a student’s final grade in mathematics based on their demographics? Our data is from Portuguese schools, so this is first applicable to them, though it may be generalized to other schools. This informs school counselors, school districts, and families to identify students who may be at risk of low grades.
 
-Our question that we're looking at with this data is how well can we predict a student’s final grade in mathematics based on their demographics and characteristics? Because our data is specifically from Portuguese schools, the question is first applicable to Portuguese schools, even if it can eventually be generalized to schools in different languages as well. This research question can help inform school counselors, school districts, and even the student's families to help them identify some students who may be at risk of failing or getting lower grades, and thus help those students by providing support in whichever way possible. By doing this analysis, it could help understand what effects a students grade and see if we can predict what their final grade is so that support can be offered to help them improve it. 
+Our response is the final grade (G3). There are 32 predictors total. Predictors we believe are important are the number of past class failures, the student’s sex and age, who their guardian is, and whether they take extra paid classes.
+The observational unit is a secondary education student in mathematics at a Portuguese school. One limitation for this data is it's based on subjective questionnaires done by students.
 
-Our response variable is the final grade (G3). There are 32 predictors total and some of the predictors we believe will be important are the number of past class failures, the student’s sex and age, whether they live somewhere urban or rural, who their guardian is (mother, father, or other), their level of weekend alcohol consumption, and whether they take extra paid classes within their math class.
-The observational unit from the data is a secondary education student in mathematics at one of two Portuguese schools. One limitation for this data set is the fact that it's based on different questionaires that the students took, meaning it can be more subjective.
-
-This is our citation for the data we will be using throughout this project: Cortez, P. (2008). Student Performance [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5TG7T.
-
-
+Our data comes from the UCI Machine Learning Repository (citation below).
 
 ## What the baseline shows
 
 **Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
 
-We did this baseline model because it included a lot of the different predictors that we were interested in seeing their relationship with a student's final grade, and a lot of them we saw at least a minor difference in the initial plots. 
+The baseline model included gender, age, residence location, guardian, weekly alcohol consumption, past class failures, and paid outside support because these were several predictors that interested us, and with most, our initial plots showed at least a minor difference between predictor levels.
 
-Interpreting the coefficient for the failures predictor:
-
-Assuming that the assumptions behind this model are accurate and multicollinearity is not a big issue, then holding a student's gender, age, geographical address(urban vs. rural), guardian, weekly alcohol content, and whether or not they’re paying for outside support (like tutors) constant, an increase of one past failed class is typically associated with an estimated 1.8989 decrease in average final grade in mathematics for a student at one of these two Portuguese schools. And, again only if the assumptions hold, we are 95% confident that the true coefficient for the association between past class failures and a student’s final grade in math is between a 2.547 decrease in final grade to a 1.251 decrease on average. 
-
-There’s a lot of room for improvement from this initial model. We haven’t done any diagnostic tests to see if this model is appropriate for our data and if the inferences we make are justified. We also don’t know if there is a relationship between any of the predictors that we used so we might also have a multicollinearity issue which would make the coefficient estimates unstable. On top of all of that, these might not be the best predictors at explaining the data, or predicting a student's final grade, especially since we just picked them by looking at the initial one-at-a-time plots. There’s probably a better combination of predictors that would be better at predicting a response and we’ll have to do more analysis to figure out which ones those are. 
+The most significant baseline result was that, holding all else constant, each additional past failed class is associated with an estimated 1.8989 decrease in average final mathematics grade and we are 95% confident that the associated decrease is between 2.547 and 1.251.
 
 ```{r}
 # Load packages and data, document preparation, and fit the baseline.
@@ -53,7 +45,7 @@ student <- student %>%
     c(Medu, Fedu, traveltime, studytime, famrel, freetime, goout, Dalc, Walc, health),
     as.factor
   ))
-data_look <- glimpse(student)
+
 #fitting the baseline, getting a summary, and making a confidence interval for the most significant result. 
 student_mod <- lm(G3 ~ sex + age + address + guardian + failures + Walc + paid + Medu + Fjob + studytime + higher, data = student)
 
@@ -75,16 +67,20 @@ ggplot(student, aes(x = failures, y = G3)) +
     labs(title = "Past class failures compared to final grade")
 ```
 
+Our limitations come from uncertainty in meeting regression assumptions, which could make estimates and predictions unstable, and not having tested more combinations of predictors to find the optimal model to explain and predict the data.
+
 ## Going beyond the baseline
 
-**Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
+### Which model reduces our number of predictors while preserving predictive performance?
 
-### Replace with a question or finding
+We focused on model selection because we had many predictors and wanted to make a simpler model. We implemented model selection algorithms including forward, backward, and stepwise regression, checking the models with AIC, BIC, adjusted $R^2$, number of predictors, and other metrics.
 
-**Present one method and its most useful evidence.**
+The data included students’s grades in the first two terms. While including them, we saw models that explained 83% of the variation in the data on average. However, we ran model selection algorithms on data that didn’t include them because we wanted to see if we could build a model that adequately predicts final grade without knowing previous grades. 
+
+We found 3 unique models when using the reduced dataset (stepwise and BIC, stepwise and AIC, and backward selection and AIC) and compared them to the full model. Based on the metrics, we saw that these models are limited in their explanatory power (best adjusted $R^2$ being only .242) but that using more predictors (models selected using AIC) does significantly increase the adjusted $R^2$.
 
 ```{r} 
-# doing step wise regression with the full data
+# doing step wise regression with g1 and g2 just to explore
 
 student_full_mod <- lm(G3 ~ ., data = student)
 base_mod <- lm(G3 ~ 1, data = student)
@@ -119,9 +115,7 @@ list_of_models <- list(forward_BIC = formula(forw_BIC),
      forward_AIC = formula(forw_AIC),
      backward_AIC = formula(back_AIC),
      stepwise_AIC = formula(step_AIC))
-```
 
-```{r}
 # doing stepwise regression but excluding G1 and G2 from the data
 reduced_student <- student |>
   select(-G1, -G2)
@@ -158,18 +152,20 @@ models_without_g1_or_g2 <- list(reduced_forward_BIC = formula(red_forw_BIC),
      reduced_forward_AIC = formula(red_forw_AIC),
      reduced_backward_AIC = formula(red_back_AIC),
      reduced_stepwise_AIC = formula(red_step_AIC))
-```
 
-```{r}
 # code written by ai
-Models <- bind_rows(
+
+models_with_grade_pred <- bind_rows(
   full_model_full_data = glance(student_full_mod),
   stepwise_bic_full_data = glance(step_BIC),
   stepwise_aic_full_data = glance(step_AIC),
-  full_model_reduced_data = glance(red_full_mod),
-  stepwise_bic_reduced_data = glance(red_step_BIC),
-  backward_aic_reduced_data = glance(red_back_AIC),
-  stepwise_aic_reduced_data = glance(red_step_AIC),
+  .id = "Model")
+
+Models <- bind_rows(
+  full_model = glance(red_full_mod),
+  stepwise_bic = glance(red_step_BIC),
+  backward_aic = glance(red_back_AIC),
+  stepwise_aic = glance(red_step_AIC),
   .id = "Model"
 ) %>%
   select(Model, r.squared, adj.r.squared, AIC, BIC, p.value, sigma, deviance, df)
@@ -177,7 +173,7 @@ Models <- bind_rows(
 Models
 ```
 
-```{r}
+```{r, include=FALSE}
 vifs <- vif(student_full_mod)
 max_and_min_vif <- c(max_vif = max(vifs), mean_vif = mean(vifs))
 
@@ -207,32 +203,24 @@ lasso_cv_reduced_student <- cv.glmnet(
 lasso_on_reduced_data <- coef(lasso_cv_reduced_student, s = "lambda.1se")
 ```
 
-### Replace with another question or finding
+### Can we pick a better model by completing a Cross-Validation on our model candidates?
 
-**Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
+To further compare the models, we conducted leave-one-out cross-validation and graphed the RMSE values.
 
 ```{r, include=FALSE}
 # cross validation work:
-
-
-student_full_mod #full model
-step_BIC #stepwise BIC model with full data
-step_AIC #stepwise AIC model with full data
 red_full_mod #full model without G1 and G2
 red_step_BIC #stepwise BIC model without G1 and G2
 red_back_AIC #backward selection AIC model without G1 and G2
 red_step_AIC #stepwise AIC model without G1 and G2
 ```
 
-
 ```{r}
-# start cross validation
+#cross validation
 n <- nrow(student)
-rmse_mat <- matrix(NA, nrow = n, ncol = 7)
-colnames(rmse_mat) <- c("full", "step_BIC", "step_AIC", "reduced_full", "reduced_step_BIC",
-                        "reduced_back_AIC", "reduced_step_AIC")
-
-
+rmse_mat <- matrix(NA, nrow = n, ncol = 4)
+colnames(rmse_mat) <- c("full", "step_BIC",
+                        "back_AIC", "step_AIC")
 
 
 set.seed(11282025)
@@ -240,36 +228,20 @@ for (k in 1:n){
   train_data <- student[-k, ]
   test_data <- student[k, , drop = FALSE]
 
-
-  fit_full <- lm(formula(student_full_mod), data = train_data)
-  fit_step_BIC <- lm(formula(step_BIC), data = train_data)
-  fit_step_AIC <- lm(formula(step_AIC), data = train_data)
   fit_red_full <- lm(formula(red_full_mod), data = train_data)
   fit_red_step_BIC <- lm(formula(red_step_BIC), data = train_data)
   fit_red_back_AIC <- lm(formula(red_back_AIC), data = train_data)
   fit_red_step_AIC <- lm(formula(red_step_AIC), data = train_data)
 
-
   rmse_mat[k, "full"] <- sqrt(mean(
-    (predict(fit_full, test_data) - test_data$G3)^2))
-  rmse_mat[k, "step_BIC"] <- sqrt(mean(
-    (predict(fit_step_BIC, test_data) - test_data$G3)^2))
-  rmse_mat[k, "step_AIC"] <- sqrt(mean(
-    (predict(fit_step_AIC, test_data) - test_data$G3)^2))
-  rmse_mat[k, "reduced_full"] <- sqrt(mean(
     (predict(fit_red_full, test_data) - test_data$G3)^2))
-  rmse_mat[k, "reduced_step_BIC"] <- sqrt(mean(
+  rmse_mat[k, "step_BIC"] <- sqrt(mean(
     (predict(fit_red_step_BIC, test_data) - test_data$G3)^2))
-  rmse_mat[k, "reduced_back_AIC"] <- sqrt(mean(
+  rmse_mat[k, "back_AIC"] <- sqrt(mean(
     (predict(fit_red_back_AIC, test_data) - test_data$G3)^2))
-  rmse_mat[k, "reduced_step_AIC"] <- sqrt(mean(
+  rmse_mat[k, "step_AIC"] <- sqrt(mean(
     (predict(fit_red_step_AIC, test_data) - test_data$G3)^2))
 }
-
-
-colMeans(rmse_mat)
-apply(rmse_mat, 2, sd)
-
 
 boxplot(
   rmse_mat,
@@ -277,73 +249,29 @@ boxplot(
   xlab = "Model",
   ylab = "Test-set RMSE"
 )
+```
 
-
-final_model_full_data <- step_BIC
-summary(final_model_full_data)
+```{r}
+print("Mean CV-RMSE for the 4 models")
+colMeans(rmse_mat)
+print("Standard deviation of CV-RMSE for the 4 models")
+apply(rmse_mat, 2, sd)
 
 final_model_reduced_data <- red_step_AIC
-summary(final_model_reduced_data)
+
+summary_final <- summary(final_model_reduced_data)
 ```
 
-```{r}
-# checking the assumptions for the model from the whole data that we picked
+There isn’t a huge difference in their average RMSE values, especially since their standard deviations are high. The models selected with AIC had slightly lower RMSE means, but this could’ve been due to chance with the amount of variability. 
 
-# linearity--residuals vs fitted plot
-student |>
-  mutate(fitted = fitted(final_model_full_data), residuals = resid(final_model_full_data)) |>
-  ggplot(aes(x = fitted, y = residuals)) +
-  geom_point(alpha = 0.7) +
-  geom_hline(yintercept = 0, color = "#5d2f8f")+
-  geom_smooth(se = FALSE, color = "#ff2323f4")
-
-# linearity--av plots
-avPlots(final_model_full_data)
-
-# DON'T FORGET TO TALK ABOUT INDEPENDENCE
-
-# Normality--histogram and qq plot of the residuals and shapiro wilk test
-
-par(mfrow = c(1,2))
-hist(resid(final_model_full_data), main = "Histogram of the Residuals", xlab = "Residual")
-qqnorm(resid(final_model_full_data)); qqline(resid(final_model_full_data), col = "#3f92c2")
-
-shapiro.test(resid(final_model_full_data))
-
-# Equal variance--scale location plot and bruesch-pagan test
-
-student |>
-  mutate(fitted = fitted(final_model_full_data), std_resid = rstandard(final_model_full_data)) |>
-  ggplot(aes(x = fitted, y = sqrt(abs(std_resid)))) +
-  geom_point(alpha = 0.7) +
-  geom_smooth(se = FALSE, color = "#c44f82")
-
-bptest(final_model_full_data)
-
-
-# cook's distance
-influential_dat <- student |>
-  mutate(
-    row = row_number(),
-    cooks_d = cooks.distance(final_model_full_data)
-  )
-
-influential_dat |> slice_max(cooks_d, n = 5) |> select(row, cooks_d)
-
-plot(final_model_full_data, which = 5)
-
-# rechecking multicollinearity using variance inflation factors
-
-vifs_final <- vif(final_model_full_data)
-vifs_final
-c(max_vif = max(vifs_final), mean_vif = mean(vifs_final))
-```
+Based on model selection metrics and cross-validation results, we chose the stepwise AIC model as our final model because even though all of the reduced data models performed similarly in prediction, this model had a significantly higher adjusted $R^2$ than the BIC selected model. The added complexity was worth it while still being simpler than the other models. The model includes predictors of failures, mother’s job, sex, mother’s education, freetime, how often they go out, whether they’re romantically involved, absences, family support, family size, study time, age, and school support.
 
 ```{r}
-# checking the assumptions for the model from the whole data that we picked
+# checking the assumptions for the model
+
 
 # linearity--residuals vs fitted plot
-reduced_student |>
+fitted_v_residual_reduced <- reduced_student |>
   mutate(fitted = fitted(final_model_reduced_data), residuals = resid(final_model_reduced_data)) |>
   ggplot(aes(x = fitted, y = residuals)) +
   geom_point(alpha = 0.7) +
@@ -351,25 +279,19 @@ reduced_student |>
   geom_smooth(se = FALSE, color = "#ff2323f4")
 
 
-# DON'T FORGET TO TALK ABOUT INDEPENDENCE
+# We did make a histogram and qq plot of the residuals 
 
-# Normality--histogram and qq plot of the residuals and shapiro wilk test
-
-par(mfrow = c(1,2))
-hist(resid(final_model_reduced_data), main = "Histogram of the Residuals", xlab = "Residual")
-qqnorm(resid(final_model_reduced_data)); qqline(resid(final_model_reduced_data), col = "#3f92c2")
-
-shapiro.test(resid(final_model_reduced_data))
+shapiro_reduced <- shapiro.test(resid(final_model_reduced_data))
 
 # Equal variance--scale location plot and bruesch-pagan test
 
-reduced_student |>
+scale_location_reduced <- reduced_student |>
   mutate(fitted = fitted(final_model_reduced_data), std_resid = rstandard(final_model_reduced_data)) |>
   ggplot(aes(x = fitted, y = sqrt(abs(std_resid)))) +
   geom_point(alpha = 0.7) +
   geom_smooth(se = FALSE, color = "#c44f82")
 
-bptest(final_model_reduced_data)
+bptest_reduced <- bptest(final_model_reduced_data)
 
 
 # cook's distance
@@ -379,20 +301,22 @@ influential_dat_reduced <- reduced_student |>
     cooks_dis = cooks.distance(final_model_reduced_data)
   )
 
-influential_dat_reduced |> slice_max(cooks_dis, n = 5) |> select(row, cooks_dis)
+top_influential_dat_reduced <- influential_dat_reduced |> slice_max(cooks_dis, n = 5) |> select(row, cooks_dis)
 
-plot(final_model_reduced_data, which = 5)
+# we did make a residuals vs leverage plot just didn't include it.
 
 # rechecking multicollinearity using variance inflation factors
 
 vifs_final_reduced <- vif(final_model_reduced_data)
-vifs_final_reduced
-c(max_vif = max(vifs_final_reduced), mean_vif = mean(vifs_final_reduced))
+
+max_mean_vifs_final_reduced <- c(max_vif = max(vifs_final_reduced), mean_vif = mean(vifs_final_reduced))
 ```
+
+We checked the assumptions on this model and found an odd pattern with linearity based on the fitted vs. residuals plot. The model also doesn’t have normally distributed residuals; they showed left skewness in the QQ-Plot. A nonsignificant Bruesch-Pagan test showed us the equal variance assumption is met. Students from the same family may affect independence, but overall, one student’s grade shouldn’t affect another. We have some slightly influential points but no extremes in the Cook’s distance plot. We checked multicollinearity and it’s not an issue.
 
 ## A new direction with AI
 
-**Explain the need revealed by your preliminary course-based work, the extension you implemented with AI support, and what it contributes to the same research question. Show its substantive result on this page and summarize your independent checks. If the extension is an untaught comparator, evaluate it against the core course-based model. Link to the AI-use record instead of placing a transcript here.**
+Our course-based model had several limitations, both with predictive ability and assumption violations. To check for a model that could predict the final grade better, we used AI to learn about decision trees, including how they can model nonlinear relationships and explain more complex data patterns. We fit one using the same predictors from our model to determine if it could better explain the data and improve predictive performance. To check if it was an improvement, we ran cross validation with the decision tree against our final model and found that it predicted slightly worse, as seen below. We also examined the tree’s complexity parameter to assess potential overfitting. The tree with two splits had the lowest CV-RMSE, while adding splits didn’t improve predictive performance. Thus, increasing the tree’s complexity didn’t improve its ability to predict final grades.
 
 ```{r}
 # Implement the verified extension or show its most useful result.
@@ -406,37 +330,41 @@ student_tree <- rpart(
     absences + famsup + famsize + studytime + schoolsup,
   data = reduced_student,
   method = "anova",
-  control = rpart.control(cp = 0.001)
+  control = rpart.control(cp = 0.023)
+)
+
+other_tree_we_tested <- rpart(
+  G3 ~ failures + sex,
+  data = reduced_student,
+  method = "anova",
+  control = rpart.control(cp = 0.02)
 )
 
 plot_of_tree <- rpart.plot(student_tree)
 
 # using cross validation to check its predictive peeformance against the other models
 
-rmse_mat_tree <- matrix(NA, nrow = n, ncol = 3)
-colnames(rmse_mat_tree) <- c("full_data", "reduced_data", "decision_tree")
+rmse_mat_tree <- matrix(NA, nrow = n, ncol = 2)
+colnames(rmse_mat_tree) <- c("final_model", "decision_tree")
 
 set.seed(11282025)
 for (k in 1:n){
   train_data <- student[-k, ]
   test_data <- student[k, , drop = FALSE]
 
-  fit_step_BIC <- lm(formula(step_BIC), data = train_data)
   fit_red_step_AIC <- lm(formula(red_step_AIC), data = train_data)
   fit_decision_tree <- rpart(formula(student_tree), data = train_data, method = "anova",
-  control = rpart.control(cp = 0.001))
+  control = rpart.control(cp = 0.0233634))
 
-  rmse_mat_tree[k, "full_data"] <- sqrt(mean(
-    (predict(fit_step_BIC, test_data) - test_data$G3)^2))
-  rmse_mat_tree[k, "reduced_data"] <- sqrt(mean(
+  rmse_mat_tree[k, "final_model"] <- sqrt(mean(
     (predict(fit_red_back_AIC, test_data) - test_data$G3)^2))
   rmse_mat_tree[k, "decision_tree"] <- sqrt(mean(
     (predict(fit_decision_tree, test_data) - test_data$G3)^2))
 }
 
 
-colMeans(rmse_mat_tree)
-apply(rmse_mat_tree, 2, sd)
+means <- colMeans(rmse_mat_tree)
+standar_dev <- apply(rmse_mat_tree, 2, sd)
 
 
 boxplot(
@@ -445,17 +373,28 @@ boxplot(
   xlab = "Model",
   ylab = "Test-set RMSE"
 )
+
+print("RMSE_means")
+means
+
+# SECOND CHECK
+second_check <- printcp(student_tree)
+
 ```
 
 Details are in the [AI-use record](ai-use.qmd).
 
 ## What this means
 
-**Answer the research question directly. Distinguish statistical evidence from practical importance, state the most consequential limitations, and suggest one sensible next step. Avoid causal claims unless the study design supports them.**
+From our analysis, when trying to build a model without including a student’s grades, there’s considerable variability in prediction and it explains a low percentage of the data, but it still has some value in understanding general trends. We saw a significant overall F-test telling us that it does have some amount of explanatory power as a whole because at least one of the predictors is significantly associated with final grades.
+
+Within the model, some of the most significant predictors were past failures, romantic involvement, and absences. For instance, holding everything else about a student constant, students who have a romantic relationship are estimated to have an average final grade that is 1.21 less than students who aren’t in a relationship. 
+
+Our model still has limitations. Several assumptions were violated, so our estimates might be less accurate, and there’s a strange trend outside of linearity we could address. Our model, especially without G1 and G2, still doesn’t explain the data entirely well. A sensible next step in this project would be to find a transformation or function that explains the relationship while satisfying the assumptions.
 
 ## Data and code
 
 - **Data:** Cortez, P. (2008). Student Performance [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5TG7T.
 - **Repository:** https://github.com/g33emma-collab/portfolio.git
 - [AI-use record](ai-use.qmd)
-- **Other sources:** Cite package documentation, articles, code, and other sources that materially informed the work.
+- **Other sources:** R packages used: tidyverse, car, bestglm, glmnet, ggfortify, rsample, yardstick, broom, lmtest.
